@@ -1,5 +1,7 @@
 
 from fastapi import FastAPI
+from app.api.companies import router as companies_router
+from app.api.applications import router as applications_router
 
 app = FastAPI(
     title="Internship Tracker API",
@@ -7,7 +9,9 @@ app = FastAPI(
     version="0.1.0"
 )
 
+app.include_router(companies_router)
 
+app.include_router(applications_router)
 @app.get("/")
 def home():
     return {
