@@ -1,0 +1,122 @@
+# Архитектура и объектно-ориентированное программирование
+
+## Общая схема
+
+```mermaid
+flowchart TD
+    Browser[Браузер пользователя] --> React[React: страницы, формы, статистика]
+    React --> Client[Модуль api.js]
+    Client --> Proxy[Vite или Nginx: /api]
+    Proxy --> API[FastAPI: HTTP-маршруты]
+    API --> Schemas[Pydantic: валидация]
+    API --> Services[Классы бизнес-логики]
+    Services --> ORM[SQLAlchemy: ORM и сессии]
+    ORM --> Database[(SQLite)]
+```
+
+Frontend получает данные только через HTTP API. В локальной разработке Vite удаляет префикс `/api` и передаёт запрос FastAPI; при развёртывании эту функцию выполняет Nginx. Pydantic проверяет входные данные. API-маршруты вызывают сервисы, которые управляют моделями SQLAlchemy через сессию базы данных.
+
+## UML-диаграмма классов
+
+```mermaid
+classDiagram
+    class Base {
+        <<SQLAlchemy>>
+    }
+    class Company {
+        +int id
+        +str name
+        +str website
+        +str industry
+        +str description
+        +datetime created_at
+    }
+    class Application {
+        +int id
+        +int company_id
+        +str title
+        +str description
+        +str location
+        +str job_url
+        +str employment_type
+        +int salary_min
+        +int salary_max
+        +str currency
+        +ApplicationStatus status
+        +datetime applied_at
+        +datetime deadline
+        +datetime created_at
+    }
+    class Interview {
+        +int id
+        +int application_id
+        +datetime scheduled_at
+        +InterviewStage stage
+        +InterviewOutcome outcome
+        +str meeting_link
+        +str notes
+    }
+    class StatusHistory {
+        +int id
+        +int application_id
+        +ApplicationStatus old_status
+        +ApplicationStatus new_status
+        +datetime changed_at
+        +str comment
+    }
+    class CompanyService {
+        +create_company(data)
+        +get_companies()
+        +get_company(company_id)
+    }
+    class ApplicationService {
+        +create_application(data)
+        +get_applications()
+        +get_application(application_id)
+        +update_application(application_id, data)
+        +delete_application(application_id)
+        +update_status(application_id, new_status, comment)
+        +get_status_history(application_id)
+    }
+    class InterviewService {
+        +create_interview(data)
+        +get_interviews(application_id)
+        +update_interview(interview_id, data)
+        +delete_interview(interview_id)
+    }
+    class StatisticsService {
+        +get_statistics()
+    }
+    Base <|-- Company
+    Base <|-- Application
+    Base <|-- Interview
+    Base <|-- StatusHistory
+    Company "1" --> "0..*" Application : applications
+    Application "1" --> "0..*" Interview : interviews
+    Application "1" --> "0..*" StatusHistory : status_history
+    CompanyService ..> Company
+    ApplicationService ..> Application
+    ApplicationService ..> Company
+    ApplicationService ..> StatusHistory
+    InterviewService ..> Interview
+    InterviewService ..> Application
+    StatisticsService ..> Application
+    StatisticsService ..> Company
+    StatisticsService ..> Interview
+```
+
+## Используемые принципы ООП
+
+- **Наследование.** ORM-классы наследуются от Base. Схемы ApplicationCreate и ApplicationRead наследуют общие поля ApplicationUpdate. Аналогично организованы схемы собеседований.
+- **Абстракция.** Сервисы предоставляют методы предметной области вместо прямого SQL во Frontend и HTTP-маршрутах.
+- **Разделение ответственности.** Модели описывают данные, схемы отвечают за валидацию и формат ответа, сервисы — за операции с данными, маршруты — за HTTP.
+- **Композиция и ассоциации.** Компания связана с заявками; заявка связана с интервью и историей статусов. Сервисы получают объект Session через конструктор, а методами используют его для доступа к данным.
+- **Типизация состояния.** Enum ограничивают допустимые статусы заявки, этапы и результаты интервью.
+
+В проекте не добавляются искусственные иерархии классов ради демонстрации наследования: архитектура основана на реально существующих классах и их ответственности.
+
+## Пример бизнес-логики
+
+При смене статуса отклика ApplicationService получает заявку, проверяет её существование, сравнивает старый и новый статус и добавляет запись StatusHistory. Изменение заявки и истории сохраняются одной транзакцией; при ошибке фиксации транзакция откатывается. Повторный выбор того же статуса не создаёт дублирующую запись.
+
+При создании вакансии и интервью сервис проверяет наличие связанного объекта. При создании компании ограничение уникальности имени предотвращает повторное добавление записи.
