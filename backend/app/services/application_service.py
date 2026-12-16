@@ -4,20 +4,17 @@ from sqlalchemy.orm import Session
 
 from app.models.application import Application
 from app.models.company import Company
-from app.schemas.application import ApplicationCreate
-
 from app.models.enums import ApplicationStatus
 from app.models.status_history import StatusHistory
+from app.schemas.application import ApplicationCreate, ApplicationUpdate
+
 
 class ApplicationService:
 
     def __init__(self, db: Session):
         self.db = db
 
-    def create_application(
-        self,
-        data: ApplicationCreate
-    ) -> Application | None:
+    def create_application(self, data: ApplicationCreate):
 
         company = self.db.get(Company, data.company_id)
 
@@ -32,27 +29,60 @@ class ApplicationService:
 
         return application
 
-    def get_applications(self) -> list[Application]:
+    def get_applications(self):
+
         query = select(Application).order_by(
             Application.created_at.desc()
         )
 
         return list(self.db.scalars(query).all())
 
-    def get_application(
-        self,
-        application_id: int
-    ) -> Application | None:
+    def get_application(self, application_id: int):
 
         return self.db.get(Application, application_id)
 
+    def update_application(
+        self,
+        application_id: int,
+        data: ApplicationUpdate
+    ):
+
+        application = self.db.get(Application, application_id)
+
+        if application is None:
+            return None
+
+        company = self.db.get(Company, data.company_id)
+
+        if company is None:
+            raise ValueError("Компания не найдена")
+
+        for key, value in data.model_dump().items():
+            setattr(application, key, value)
+
+        self.db.commit()
+        self.db.refresh(application)
+
+        return application
+
+    def delete_application(self, application_id: int):
+
+        application = self.db.get(Application, application_id)
+
+        if application is None:
+            return False
+
+        self.db.delete(application)
+        self.db.commit()
+
+        return True
 
     def update_status(
         self,
         application_id: int,
         new_status: ApplicationStatus,
         comment: str | None = None
-    ) -> Application | None:
+    ):
 
         application = self.db.get(Application, application_id)
 
@@ -72,6 +102,7 @@ class ApplicationService:
         )
 
         application.status = new_status
+
         self.db.add(history)
 
         try:
@@ -84,10 +115,7 @@ class ApplicationService:
 
         return application
 
-    def get_status_history(
-        self,
-        application_id: int
-    ) -> list[StatusHistory] | None:
+    def get_status_history(self, application_id: int):
 
         application = self.db.get(Application, application_id)
 

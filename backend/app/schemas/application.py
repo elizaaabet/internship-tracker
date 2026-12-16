@@ -1,17 +1,12 @@
 
 from datetime import datetime
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    model_validator,
-)
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.enums import ApplicationStatus
 
 
-class ApplicationCreate(BaseModel):
+class ApplicationUpdate(BaseModel):
     company_id: int
     title: str = Field(min_length=1, max_length=150)
 
@@ -24,8 +19,6 @@ class ApplicationCreate(BaseModel):
     salary_max: int | None = Field(default=None, ge=0)
 
     currency: str = Field(default="RUB", min_length=3, max_length=3)
-
-    status: ApplicationStatus = ApplicationStatus.SAVED
 
     applied_at: datetime | None = None
     deadline: datetime | None = None
@@ -40,38 +33,23 @@ class ApplicationCreate(BaseModel):
             raise ValueError(
                 "Минимальная зарплата не может быть больше максимальной"
             )
-
         return self
 
 
-class ApplicationRead(BaseModel):
+class ApplicationCreate(ApplicationUpdate):
+    status: ApplicationStatus = ApplicationStatus.SAVED
+
+
+class ApplicationRead(ApplicationCreate):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    company_id: int
-    title: str
-
-    description: str | None
-    location: str | None
-    job_url: str | None
-    employment_type: str | None
-
-    salary_min: int | None
-    salary_max: int | None
-    currency: str
-
-    status: ApplicationStatus
-
-    applied_at: datetime | None
-    deadline: datetime | None
     created_at: datetime
+
 
 class ApplicationStatusUpdate(BaseModel):
     status: ApplicationStatus
-    comment: str | None = Field(
-        default=None,
-        max_length=1000
-    )
+    comment: str | None = Field(default=None, max_length=1000)
 
 
 class StatusHistoryRead(BaseModel):
