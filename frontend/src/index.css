@@ -87,3 +87,45 @@ td, th { padding: 16px 12px; border-bottom: 1px solid #edf0f5; }
   .sidebar-footer { display: none; }
   .bar-row { grid-template-columns: 110px 1fr 20px; gap: 8px; }
 }
+
+/* v1.1 — Kanban and planning */
+.view-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 18px; }
+.view-switch { display: inline-flex; background: #edf2f7; border-radius: 9px; padding: 3px; gap: 3px; }
+.view-switch button { background: transparent; color: #526178; border: 0; border-radius: 7px; padding: 8px 14px; font-size: 13px; font-weight: 600; }
+.view-switch button.selected { background: white; color: #245e50; box-shadow: 0 1px 5px #17243b16; }
+.kanban-scroll { overflow-x: auto; padding: 0 0 12px; }
+.kanban-board { display: grid; grid-template-columns: repeat(7, minmax(230px, 1fr)); gap: 12px; min-width: 1682px; align-items: start; }
+.kanban-column { background: #f3f6fa; border: 2px solid transparent; border-radius: 12px; padding: 10px; min-height: 220px; transition: background .15s, border-color .15s; }
+.kanban-column.drop-target { border-color: #498d78; background: #e4f2eb; }
+.kanban-heading { display: flex; align-items: center; gap: 7px; padding: 6px 2px 13px; color: #33475e; font-size: 13px; }
+.status-dot { flex-shrink: 0; background: #8494aa; width: 9px; height: 9px; border-radius: 50%; }
+.status-dot.applied, .status-dot.hr_screening { background: #5485ca; }
+.status-dot.interview { background: #ce952e; }
+.status-dot.offer { background: #398a65; }
+.status-dot.rejected { background: #d66e70; }
+.column-count { margin-left: auto; background: #e1e7ef; color: #526178; font-size: 12px; border-radius: 6px; padding: 4px 7px; }
+.kanban-empty { padding: 24px 8px; text-align: center; color: #738096; border: 1px dashed #dbe2eb; border-radius: 8px; font-size: 13px; }
+.kanban-card { background: white; border: 1px solid #e1e7ee; border-radius: 10px; padding: 13px; margin-bottom: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; cursor: grab; }
+.kanban-card.dragging { opacity: .48; }
+.kanban-card select { max-width: 100%; width: 100%; cursor: pointer; }
+.kanban-meta { font-size: 13px; color: #526178; }
+.kanban-card .actions button { padding: 7px 9px; font-size: 12px; }
+.attention-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+.attention-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 105px; padding: 16px; border: 1px solid #e3e9f1; background: #f6f8fb; color: #33475e; border-radius: 10px; text-align: left; }
+.attention-card span { font-size: 13px; }
+.attention-card strong { font-size: 28px; }
+.attention-card:hover { border-color: #8db4a7; }
+.attention-card.overdue { background: #fff3f3; color: #a63c43; border-color: #f1d8da; }
+.attention-card.urgent { background: #fff7e8; color: #8e601a; border-color: #f2e3bf; }
+.planner-caption { font-size: 14px; margin-top: 0; }
+.planning-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 0; border-bottom: 1px solid #edf0f5; }
+.planning-row:last-child { border-bottom: none; }
+.planning-title { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
+.planning-date { color: #526178; font-size: 13px; white-space: nowrap; }
+.deadline-badge { display: inline-flex; align-self: flex-start; border-radius: 6px; padding: 5px 8px; font-size: 12px; font-weight: 600; background: #edf2f7; color: #526178; white-space: nowrap; }
+.deadline-badge.overdue { color: #a63c43; background: #fce6e6; }
+.deadline-badge.urgent { color: #8e601a; background: #fff0d6; }
+.deadline-badge.soon { color: #3468a6; background: #e6effc; }
+.deadline-cell { display: flex; flex-direction: column; gap: 5px; font-size: 12px; white-space: nowrap; }
+@media (max-width: 1050px) { .attention-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) { .planning-row { gap: 8px; } .planning-title { flex-basis: 100%; } .attention-card { padding: 12px; } }

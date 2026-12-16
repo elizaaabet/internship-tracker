@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./services/api";
+import { deadlineInfo, getDeadlines, getPlannedInterviews, groupApplications } from "./planning.mjs";
 
 const statuses = {
   saved: "Сохранено",
@@ -25,7 +26,7 @@ const outcomes = {
   cancelled: "Отменено"
 };
 
-const pages = ["Dashboard", "Вакансии", "Компании", "Собеседования"];
+const pages = ["Dashboard", "Вакансии", "Планер", "Компании", "Собеседования"];
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleString("ru-RU") : "—";
@@ -47,6 +48,110 @@ async function loadData() {
     api.getStatistics()
   ]);
   return { companies, applications, interviews, statistics };
+}
+
+function DeadlineBadge({ info }) {
+  return info && <span className={`deadline-badge ${info.state}`}>{info.label}</span>;
+}
+
+function DeadlineList({ entries, companyName, onEdit }) {
+  if (!entries.length) return <p>Нет вакансий с активными дедлайнами.</p>;
+  return <div className="planning-list">
+    {entries.map(({ item, info }) => (
+      <div className="planning-row" key={item.id}>
+        <div className="planning-title">
+          <strong>{item.title}</strong>
+          <small>{companyName(item.company_id)}</small>
+        </div>
+        <span className="planning-date">{formatDate(item.deadline)}</span>
+        <DeadlineBadge info={info} />
+        <button className="secondary" onClick={() => onEdit(item)}>Изменить</button>
+      </div>
+    ))}
+  </div>;
+}
+
+function InterviewList({ entries, applicationName, onEdit }) {
+  if (!entries.length) return <p>Нет предстоящих собеседований.</p>;
+  return <div className="planning-list">
+    {entries.map(item => (
+      <div className="planning-row" key={item.id}>
+        <div className="planning-title">
+          <strong>{applicationName(item.application_id)}</strong>
+          <small>{stages[item.stage]}</small>
+        </div>
+        <span className="planning-date">{formatDate(item.scheduled_at)}</span>
+        <button className="secondary" onClick={() => onEdit(item)}>Изменить</button>
+      </div>
+    ))}
+  </div>;
+}
+
+function KanbanBoard({ items, companyName, onStatus, onEdit, onHistory, busy, now }) {
+  const [dragged, setDragged] = useState(null);
+  const [target, setTarget] = useState(null);
+
+  function drop(event, status) {
+    event.preventDefault();
+    const item = items.find(a => a.id === dragged);
+    setDragged(null);
+    setTarget(null);
+    if (!busy && item && item.status !== status) onStatus(item.id, status);
+  }
+
+  return (
+    <div className="kanban-scroll">
+      <div className="kanban-board">
+        {groupApplications(items, statuses).map(({ status, items: cards }) => (
+          <section className={`kanban-column ${target === status ? "drop-target" : ""}`}
+            key={status}
+            onDragOver={event => {
+              if (dragged === null || busy) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              setTarget(status);
+            }}
+            onDragLeave={event => {
+              if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setTarget(null);
+            }}
+            onDrop={event => drop(event, status)}>
+            <div className="kanban-heading">
+              <span className={`status-dot ${status}`} />
+              <strong>{statuses[status]}</strong>
+              <span className="column-count">{cards.length}</span>
+            </div>
+            {!cards.length && <div className="kanban-empty">Нет вакансий</div>}
+            {cards.map(item => (
+              <article key={item.id} className={`kanban-card ${dragged === item.id ? "dragging" : ""}`}
+                draggable={!busy}
+                onDragStart={event => {
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", String(item.id));
+                  setDragged(item.id);
+                }}
+                onDragEnd={() => { setDragged(null); setTarget(null); }}>
+                <strong>{item.title}</strong>
+                <small>{companyName(item.company_id)}</small>
+                <div className="kanban-meta">{formatSalary(item)}</div>
+                {item.deadline && <small>Дедлайн: {formatDate(item.deadline)}</small>}
+                <DeadlineBadge info={deadlineInfo(item, now)} />
+                <select aria-label={`Статус: ${item.title}`}
+                  className={`status ${item.status}`} value={item.status}
+                  disabled={busy} onChange={event => onStatus(item.id, event.target.value)}>
+                  {Object.entries(statuses).map(([key, label]) =>
+                    <option key={key} value={key}>{label}</option>)}
+                </select>
+                <div className="actions">
+                  <button className="secondary" onClick={() => onEdit(item)}>Изменить</button>
+                  <button className="secondary" onClick={() => onHistory(item.id)}>История</button>
+                </div>
+              </article>
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function Field({ name, label, value, type = "text", required = false }) {
@@ -175,13 +280,20 @@ export default function App() {
   });
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
+  const [view, setView] = useState("table");
   const [editor, setEditor] = useState(null);
   const [history, setHistory] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     loadData().then(setData).catch(error => setError(error.message));
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const { companies, applications, interviews, statistics } = data;
@@ -224,6 +336,7 @@ export default function App() {
   }
 
   function changeStatus(id, status) {
+    if (busy || applications.find(a => a.id === id)?.status === status) return;
     const comment = window.prompt("Комментарий к изменению статуса:", "");
     if (comment === null) return;
     run(() => api.updateStatus(id, { status, comment: comment || null }));
@@ -246,9 +359,12 @@ export default function App() {
     return text.includes(search.toLowerCase()) && (!filter || item.status === filter);
   });
 
-  const upcoming = interviews.filter(item =>
-    item.outcome === "planned" && new Date(item.scheduled_at) >= new Date()
-  );
+  const deadlines = getDeadlines(applications, now);
+  const overdue = deadlines.filter(entry => entry.info.state === "overdue");
+  const urgent = deadlines.filter(entry => entry.info.state === "urgent");
+  const { upcoming, past } = getPlannedInterviews(interviews, now);
+  const editVacancy = item => openEditor({ kind: "application", item });
+  const editInterview = item => openEditor({ kind: "interview", item });
 
   return (
     <div className="layout">
@@ -266,7 +382,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-footer">Internship Tracker · v1.0</div>
+        <div className="sidebar-footer">Internship Tracker · v1.1</div>
       </aside>
 
       <main className="main">
@@ -291,6 +407,25 @@ export default function App() {
               ))}
             </div>
             <section className="panel">
+              <div className="section-header">
+                <h2>На что обратить внимание</h2>
+                <button className="secondary" onClick={() => setPage("Планер")}>Открыть планер</button>
+              </div>
+              <div className="attention-grid">
+                {[
+                  ["Просрочено дедлайнов", overdue.length, "overdue"],
+                  ["Дедлайны в ближайшие 24 ч", urgent.length, "urgent"],
+                  ["Предстоящие интервью", upcoming.length, "neutral"],
+                  ["Интервью без результата", past.length, "neutral"]
+                ].map(([label, count, tone]) => (
+                  <button key={label} className={`attention-card ${tone}`}
+                    onClick={() => setPage("Планер")}>
+                    <span>{label}</span><strong>{count}</strong>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section className="panel">
               <h2>Вакансии по статусам</h2>
               {Object.entries(statuses).map(([key, label]) => {
                 const count = statistics.by_status?.[key] || 0;
@@ -307,15 +442,15 @@ export default function App() {
               })}
             </section>
             <section className="panel">
+              <div className="section-header">
+                <h2>Дедлайны откликов</h2>
+                <button className="secondary" onClick={() => setPage("Планер")}>Все события</button>
+              </div>
+              <DeadlineList entries={deadlines.slice(0, 5)} companyName={companyName} onEdit={editVacancy} />
+            </section>
+            <section className="panel">
               <h2>Ближайшие собеседования</h2>
-              {!upcoming.length && <p>Нет предстоящих собеседований.</p>}
-              {upcoming.map(item => (
-                <div className="interview-row" key={item.id}>
-                  <strong>{applicationName(item.application_id)}</strong>
-                  <span>{stages[item.stage]}</span>
-                  <span>{formatDate(item.scheduled_at)}</span>
-                </div>
-              ))}
+              <InterviewList entries={upcoming.slice(0, 5)} applicationName={applicationName} onEdit={editInterview} />
             </section>
           </>
         )}
@@ -335,10 +470,20 @@ export default function App() {
                 onClick={() => openEditor({ kind: "application" })}>+ Добавить вакансию</button>
             </div>
             {!companies.length && <p>Сначала добавьте компанию.</p>}
-            <div className="table-scroll">
+            <div className="view-toolbar">
+              <div className="view-switch" aria-label="Вид вакансий">
+                <button type="button" aria-pressed={view === "table"} className={view === "table" ? "selected" : ""} onClick={() => setView("table")}>Таблица</button>
+                <button type="button" aria-pressed={view === "board"} className={view === "board" ? "selected" : ""} onClick={() => { setView("board"); setFilter(""); }}>Kanban</button>
+              </div>
+              {view === "board" && <small>Перетащите карточку или выберите новый статус в списке.</small>}
+            </div>
+            {view === "board" ? (
+              <KanbanBoard items={filtered} companyName={companyName} onStatus={changeStatus}
+                onEdit={editVacancy} onHistory={showHistory} busy={busy} now={now} />
+            ) : <div className="table-scroll">
               <table>
                 <thead><tr>
-                  <th>Должность</th><th>Компания</th><th>Зарплата</th><th>Статус</th><th>Действия</th>
+                  <th>Должность</th><th>Компания</th><th>Зарплата</th><th>Дедлайн</th><th>Статус</th><th>Действия</th>
                 </tr></thead>
                 <tbody>
                   {filtered.map(item => (
@@ -346,6 +491,10 @@ export default function App() {
                       <td><strong>{item.title}</strong></td>
                       <td>{companyName(item.company_id)}</td>
                       <td>{formatSalary(item)}</td>
+                      <td><div className="deadline-cell">
+                        <span>{formatDate(item.deadline)}</span>
+                        <DeadlineBadge info={deadlineInfo(item, now)} />
+                      </div></td>
                       <td>
                         <select className={`status ${item.status}`} value={item.status}
                           disabled={busy} onChange={event => changeStatus(item.id, event.target.value)}>
@@ -366,8 +515,30 @@ export default function App() {
                 </tbody>
               </table>
               {!filtered.length && <p>Вакансии не найдены.</p>}
-            </div>
+            </div>}
           </section>
+        )}
+
+        {page === "Планер" && (
+          <>
+            <section className="panel">
+              <div className="section-header">
+                <h2>Дедлайны откликов</h2>
+                <button className="secondary" onClick={() => setPage("Вакансии")}>К вакансиям</button>
+              </div>
+              <p className="planner-caption">Дедлайны ещё не отправленных откликов, от самых ранних к поздним.</p>
+              <DeadlineList entries={deadlines} companyName={companyName} onEdit={editVacancy} />
+            </section>
+            <section className="panel">
+              <h2>Предстоящие собеседования</h2>
+              <InterviewList entries={upcoming} applicationName={applicationName} onEdit={editInterview} />
+            </section>
+            {past.length > 0 && <section className="panel">
+              <h2>Прошедшие собеседования без результата</h2>
+              <p className="planner-caption">Укажите результат, чтобы расписание осталось актуальным.</p>
+              <InterviewList entries={past} applicationName={applicationName} onEdit={editInterview} />
+            </section>}
+          </>
         )}
 
         {page === "Компании" && (
