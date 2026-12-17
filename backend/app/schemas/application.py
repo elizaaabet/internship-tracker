@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.models.enums import ApplicationStatus
+from app.models.enums import ApplicationPriority, ApplicationStatus
 
 
 class ApplicationUpdate(BaseModel):
@@ -22,6 +22,8 @@ class ApplicationUpdate(BaseModel):
 
     applied_at: datetime | None = None
     deadline: datetime | None = None
+    priority: ApplicationPriority = ApplicationPriority.MEDIUM
+    is_favorite: bool = False
 
     @model_validator(mode="after")
     def validate_salary(self):
@@ -61,3 +63,16 @@ class StatusHistoryRead(BaseModel):
     new_status: ApplicationStatus
     changed_at: datetime
     comment: str | None
+
+
+class ApplicationPreferencesUpdate(BaseModel):
+    priority: ApplicationPriority | None = None
+    is_favorite: bool | None = None
+
+    @model_validator(mode="after")
+    def validate_preferences(self):
+        if not self.model_fields_set:
+            raise ValueError("Укажите приоритет или избранное")
+        if any(getattr(self, key) is None for key in self.model_fields_set):
+            raise ValueError("Значения не могут быть null")
+        return self

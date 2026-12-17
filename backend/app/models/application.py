@@ -2,6 +2,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Enum as SQLAlchemyEnum,
     ForeignKey,
@@ -9,11 +10,12 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
-from app.models.enums import ApplicationStatus
+from app.models.enums import ApplicationPriority, ApplicationStatus
 
 
 class Application(Base):
@@ -80,6 +82,20 @@ class Application(Base):
         ),
         default=ApplicationStatus.SAVED,
         nullable=False
+    )
+
+    priority: Mapped[ApplicationPriority] = mapped_column(
+        SQLAlchemyEnum(
+            ApplicationPriority, name="application_priority",
+            values_callable=lambda enum_cls: [item.value for item in enum_cls]
+        ),
+        default=ApplicationPriority.MEDIUM,
+        server_default=ApplicationPriority.MEDIUM.value,
+        nullable=False
+    )
+
+    is_favorite: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
     )
 
     applied_at: Mapped[datetime | None] = mapped_column(

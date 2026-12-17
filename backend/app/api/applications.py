@@ -8,6 +8,7 @@ from app.schemas.application import (
     ApplicationRead,
     ApplicationUpdate,
     ApplicationStatusUpdate,
+    ApplicationPreferencesUpdate,
     StatusHistoryRead,
 )
 from fastapi import Response
@@ -150,3 +151,15 @@ def delete_application(
         )
 
     return Response(status_code=204)
+
+
+@router.patch("/{application_id}/preferences", response_model=ApplicationRead)
+def update_application_preferences(
+    application_id: int,
+    data: ApplicationPreferencesUpdate,
+    db: Session = Depends(get_db)
+):
+    application = ApplicationService(db).update_preferences(application_id, data)
+    if application is None:
+        raise HTTPException(status_code=404, detail="Вакансия не найдена")
+    return application

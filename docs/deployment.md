@@ -36,10 +36,11 @@ sudo -u tracker -H git clone https://github.com/elizaaabet/internship-tracker.gi
 cd /opt/internship-tracker/backend
 sudo -u tracker -H python3 -m venv .venv
 sudo -u tracker -H .venv/bin/python -m pip install -r requirements.txt
+sudo -u tracker -H .venv/bin/python -m alembic upgrade head
 sudo -u tracker -H .venv/bin/python -m pytest -v
 ```
 
-Создание локальной SQLite происходит при запуске FastAPI. Владелец каталога backend — tracker.
+Миграции создают или обновляют локальную SQLite до запуска FastAPI. Владелец каталога backend — tracker.
 
 ## 4. Сборка Frontend
 
@@ -111,6 +112,29 @@ sudo systemctl stop internship-tracker
 sudo systemctl start internship-tracker
 ```
 
-Для проекта с существующей базой сохраняйте резервную копию SQLite перед обновлениями структуры. Автоматические миграции в текущей версии не настроены.
+Для проекта с существующей базой сохраняйте резервную копию SQLite перед обновлениями структуры. Миграции Alembic запускаются отдельной командой перед стартом службы.
 
 Конфигурация является подготовленной инструкцией. Факт реального развёртывания должен быть подтверждён выводом systemctl и проверкой интерфейса в выбранном Linux-окружении.
+
+
+## 8. Обновление с v1.1 на v1.2
+
+Соберите frontend на Mac, сохраните исходники в GitHub и перенесите архив сборки на Linux, как ранее. Перед изменением базы остановите службу. Не удаляйте существующую SQLite.
+
+На Linux (команды выполнять последовательно и остановиться при любой ошибке):
+
+```bash
+cd /opt/internship-tracker
+sudo -u tracker -H git pull --ff-only
+sudo systemctl stop internship-tracker
+sudo install -d -m 700 /var/backups/internship-tracker
+sudo cp -p backend/internship_tracker.db "/var/backups/internship-tracker/tracker-$(date +%Y%m%d-%H%M%S).db"
+cd backend
+sudo -u tracker -H .venv/bin/python -m alembic upgrade head
+sudo -u tracker -H .venv/bin/python -m pytest -q
+sudo systemctl start internship-tracker
+sudo systemctl status internship-tracker --no-pager
+curl http://127.0.0.1:8000/analytics/
+```
+
+Перенесите новую сборку `frontend/dist` и проверьте интерфейс. Не открывайте порт для доступа из Интернета: версия 1.2 ещё однопользовательская, без авторизации. Если миграция завершилась ошибкой, сохраните резервную копию, не удаляйте данные и разберите сообщение об ошибке перед повторным запуском.

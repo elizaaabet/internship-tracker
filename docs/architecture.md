@@ -43,6 +43,8 @@ classDiagram
         +int salary_max
         +str currency
         +ApplicationStatus status
+        +ApplicationPriority priority
+        +bool is_favorite
         +datetime applied_at
         +datetime deadline
         +datetime created_at
@@ -68,12 +70,15 @@ classDiagram
         +create_company(data)
         +get_companies()
         +get_company(company_id)
+        +update_company(company_id, data)
+        +delete_company(company_id)
     }
     class ApplicationService {
         +create_application(data)
         +get_applications()
         +get_application(application_id)
         +update_application(application_id, data)
+        +update_preferences(application_id, data)
         +delete_application(application_id)
         +update_status(application_id, new_status, comment)
         +get_status_history(application_id)
@@ -86,6 +91,12 @@ classDiagram
     }
     class StatisticsService {
         +get_statistics()
+    }
+    class AnalyticsService {
+        +get_analytics()
+    }
+    class ExportService {
+        +applications_csv()
     }
     Base <|-- Company
     Base <|-- Application
@@ -103,6 +114,11 @@ classDiagram
     StatisticsService ..> Application
     StatisticsService ..> Company
     StatisticsService ..> Interview
+    AnalyticsService ..> Application
+    AnalyticsService ..> StatusHistory
+    AnalyticsService ..> Interview
+    ExportService ..> Application
+    ExportService ..> Company
 ```
 
 ## Используемые принципы ООП
@@ -111,7 +127,7 @@ classDiagram
 - **Абстракция.** Сервисы предоставляют методы предметной области вместо прямого SQL во Frontend и HTTP-маршрутах.
 - **Разделение ответственности.** Модели описывают данные, схемы отвечают за валидацию и формат ответа, сервисы — за операции с данными, маршруты — за HTTP.
 - **Композиция и ассоциации.** Компания связана с заявками; заявка связана с интервью и историей статусов. Сервисы получают объект Session через конструктор, а методами используют его для доступа к данным.
-- **Типизация состояния.** Enum ограничивают допустимые статусы заявки, этапы и результаты интервью.
+- **Типизация состояния.** Enum ограничивают допустимые статусы и приоритеты заявки, этапы и результаты интервью.
 
 В проекте не добавляются искусственные иерархии классов ради демонстрации наследования: архитектура основана на реально существующих классах и их ответственности.
 
@@ -120,3 +136,5 @@ classDiagram
 При смене статуса отклика ApplicationService получает заявку, проверяет её существование, сравнивает старый и новый статус и добавляет запись StatusHistory. Изменение заявки и истории сохраняются одной транзакцией; при ошибке фиксации транзакция откатывается. Повторный выбор того же статуса не создаёт дублирующую запись.
 
 При создании вакансии и интервью сервис проверяет наличие связанного объекта. При создании компании ограничение уникальности имени предотвращает повторное добавление записи.
+
+AnalyticsService отдельно рассчитывает накопленную воронку по истории статусов и интервью, ExportService формирует CSV из модели и связанной компании. CompanyService запрещает удаление компании со связанными заявками.

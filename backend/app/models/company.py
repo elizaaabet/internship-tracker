@@ -44,5 +44,5 @@ class Company(Base):
 
     applications: Mapped[list["Application"]] = relationship(
         back_populates="company",
-        cascade="all, delete-orphan"
+        passive_deletes="all"
     )

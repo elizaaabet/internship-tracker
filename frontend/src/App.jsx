@@ -26,7 +26,8 @@ const outcomes = {
   cancelled: "Отменено"
 };
 
-const pages = ["Dashboard", "Вакансии", "Планер", "Компании", "Собеседования"];
+const priorities = { low: "Низкий", medium: "Средний", high: "Высокий" };
+const pages = ["Dashboard", "Вакансии", "Планер", "Аналитика", "Компании", "Собеседования"];
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleString("ru-RU") : "—";
@@ -41,13 +42,62 @@ function formatSalary(item) {
 }
 
 async function loadData() {
-  const [companies, applications, interviews, statistics] = await Promise.all([
+  const [companies, applications, interviews, statistics, analytics] = await Promise.all([
     api.getCompanies(),
     api.getApplications(),
     api.getInterviews(),
-    api.getStatistics()
+    api.getStatistics(),
+    api.getAnalytics()
   ]);
-  return { companies, applications, interviews, statistics };
+  return { companies, applications, interviews, statistics, analytics };
+}
+
+function FavoriteButton({ item, onToggle, busy }) {
+  const title = item.is_favorite ? "Убрать из избранного" : "Добавить в избранное";
+  return <button type="button" className={`favorite-button ${item.is_favorite ? "is-favorite" : ""}`}
+    aria-label={`${title}: ${item.title}`} title={title} aria-pressed={Boolean(item.is_favorite)}
+    disabled={busy} onClick={() => onToggle(item)}>{item.is_favorite ? "★" : "☆"}</button>;
+}
+
+function PriorityBadge({ value }) {
+  return <span className={`priority-badge ${value || "medium"}`}>{priorities[value] || priorities.medium}</span>;
+}
+
+function AnalyticsPanel({ analytics }) {
+  if (!analytics?.funnel) return <section className="panel"><p>Загрузка аналитики…</p></section>;
+  const funnel = analytics.funnel;
+  const percent = value => value == null ? "—" : `${value.toLocaleString("ru-RU")}%`;
+  const maxCount = Math.max(1, ...analytics.weekly_applications.map(item => item.count));
+  return <>
+    <div className="stats analytics-stats">
+      {[
+        ["Подтверждённые отклики", funnel.applied],
+        ["Дошли до интервью или дальше", funnel.interview],
+        ["Конверсия в интервью или дальше", percent(analytics.interview_conversion)],
+        ["Конверсия в офферы", percent(analytics.offer_conversion)]
+      ].map(([label, value]) => <div className="stat-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}
+    </div>
+    <section className="panel">
+      <h2>Воронка откликов</h2>
+      <p className="planner-caption">Количество уникальных вакансий, достигших этапа или более позднего этапа. Учитывается история статусов, даже если итог — отказ. Пропущенные этапы считаются достигнутыми при переходе на более поздний.</p>
+      {Object.entries({ applied: "Отклики", hr_screening: "HR-скрининг или дальше", interview: "Интервью или дальше", offer: "Офферы" }).map(([key, title]) =>
+        <div className="analytics-funnel-row" key={key}>
+          <span>{title}</span>
+          <div className="bar-track"><div className={`bar-fill ${key}`} style={{ width: `${100 * funnel[key] / Math.max(1, funnel.applied)}%` }} /></div>
+          <strong>{funnel[key]}</strong>
+        </div>)}
+    </section>
+    <section className="panel">
+      <h2>Динамика откликов за 12 недель</h2>
+      <div className="weekly-chart-scroll"><div className="weekly-chart">
+        {analytics.weekly_applications.map(item => <div className="week-column" key={item.week}>
+          <div className="week-bar-track"><div className="week-bar" style={{ height: `${100 * item.count / maxCount}%` }} title={`${item.week}: ${item.count}`}><span>{item.count}</span></div></div>
+          <span className="week-label">{item.week.slice(8)}.{item.week.slice(5, 7)}</span>
+        </div>)}
+      </div></div>
+      <p className="planner-caption">По дате отклика или первому зафиксированному переходу в статус «Отклик отправлен». Без известной даты: {analytics.unknown_application_dates}. Вне периода графика: {analytics.outside_chart_period}.</p>
+    </section>
+  </>;
 }
 
 function DeadlineBadge({ info }) {
@@ -87,7 +137,7 @@ function InterviewList({ entries, applicationName, onEdit }) {
   </div>;
 }
 
-function KanbanBoard({ items, companyName, onStatus, onEdit, onHistory, busy, now }) {
+function KanbanBoard({ items, companyName, onStatus, onEdit, onHistory, onFavorite, busy, now }) {
   const [dragged, setDragged] = useState(null);
   const [target, setTarget] = useState(null);
 
@@ -130,8 +180,9 @@ function KanbanBoard({ items, companyName, onStatus, onEdit, onHistory, busy, no
                   setDragged(item.id);
                 }}
                 onDragEnd={() => { setDragged(null); setTarget(null); }}>
-                <strong>{item.title}</strong>
+                <div className="vacancy-title-row"><strong>{item.title}</strong><FavoriteButton item={item} onToggle={onFavorite} busy={busy} /></div>
                 <small>{companyName(item.company_id)}</small>
+                <PriorityBadge value={item.priority} />
                 <div className="kanban-meta">{formatSalary(item)}</div>
                 {item.deadline && <small>Дедлайн: {formatDate(item.deadline)}</small>}
                 <DeadlineBadge info={deadlineInfo(item, now)} />
@@ -204,6 +255,8 @@ function Editor({ editor, data, onSave, onClose, busy, error }) {
         job_url: str("job_url"), employment_type: str("employment_type"),
         salary_min: num("salary_min"), salary_max: num("salary_max"),
         currency: str("currency") || "RUB",
+        priority: str("priority") || "medium",
+        is_favorite: form.get("is_favorite") === "on",
         applied_at: str("applied_at"), deadline: str("deadline")
       };
       if (!item.id) payload.status = str("status") || "saved";
@@ -230,10 +283,10 @@ function Editor({ editor, data, onSave, onClose, busy, error }) {
         <form onSubmit={submit}>
           {kind === "company" && (
             <>
-              <Field name="name" label="Название компании" required />
-              <Field name="website" label="Сайт" />
-              <Field name="industry" label="Отрасль" />
-              <Field name="description" label="Описание" />
+              <Field name="name" label="Название компании" value={item.name} required />
+              <Field name="website" label="Сайт" value={item.website} />
+              <Field name="industry" label="Отрасль" value={item.industry} />
+              <Field name="description" label="Описание" value={item.description} />
             </>
           )}
           {kind === "application" && (
@@ -249,6 +302,8 @@ function Editor({ editor, data, onSave, onClose, busy, error }) {
                 <Field name="salary_max" label="Зарплата до" type="number" value={item.salary_max} />
               </div>
               <Field name="currency" label="Валюта" value={item.currency || "RUB"} />
+              <SelectField name="priority" label="Приоритет" value={item.priority || "medium"} options={priorities} />
+              <label className="favorite-check"><input type="checkbox" name="is_favorite" defaultChecked={Boolean(item.is_favorite)} /> Избранное</label>
               {!item.id && <SelectField name="status" label="Статус" value="saved" options={statuses} />}
               <Field name="applied_at" label="Дата отклика" type="datetime-local" value={item.applied_at?.slice(0, 16)} />
               <Field name="deadline" label="Дедлайн" type="datetime-local" value={item.deadline?.slice(0, 16)} />
@@ -276,10 +331,12 @@ function Editor({ editor, data, onSave, onClose, busy, error }) {
 export default function App() {
   const [page, setPage] = useState("Dashboard");
   const [data, setData] = useState({
-    companies: [], applications: [], interviews: [], statistics: {}
+    companies: [], applications: [], interviews: [], statistics: {}, analytics: null
   });
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [view, setView] = useState("table");
   const [editor, setEditor] = useState(null);
   const [history, setHistory] = useState(null);
@@ -296,7 +353,7 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const { companies, applications, interviews, statistics } = data;
+  const { companies, applications, interviews, statistics, analytics } = data;
   const companyName = id => companies.find(c => c.id === id)?.name || "—";
   const applicationName = id => applications.find(a => a.id === id)?.title || "—";
 
@@ -322,7 +379,10 @@ export default function App() {
   async function save(payload) {
     const { kind, item } = editor;
     await run(async () => {
-      if (kind === "company") await api.createCompany(payload);
+      if (kind === "company") {
+        if (item?.id) await api.updateCompany(item.id, payload);
+        else await api.createCompany(payload);
+      }
       if (kind === "application") {
         if (item?.id) await api.updateApplication(item.id, payload);
         else await api.createApplication(payload);
@@ -333,6 +393,10 @@ export default function App() {
       }
       setEditor(null);
     });
+  }
+
+  function toggleFavorite(item) {
+    if (!busy) run(() => api.updatePreferences(item.id, { is_favorite: !item.is_favorite }));
   }
 
   function changeStatus(id, status) {
@@ -356,7 +420,8 @@ export default function App() {
 
   const filtered = applications.filter(item => {
     const text = `${item.title} ${companyName(item.company_id)}`.toLowerCase();
-    return text.includes(search.toLowerCase()) && (!filter || item.status === filter);
+    return text.includes(search.toLowerCase()) && (!filter || item.status === filter)
+      && (!priorityFilter || item.priority === priorityFilter) && (!favoritesOnly || item.is_favorite);
   });
 
   const deadlines = getDeadlines(applications, now);
@@ -382,7 +447,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-footer">Internship Tracker · v1.1</div>
+        <div className="sidebar-footer">Internship Tracker · v1.2</div>
       </aside>
 
       <main className="main">
@@ -471,6 +536,12 @@ export default function App() {
             </div>
             {!companies.length && <p>Сначала добавьте компанию.</p>}
             <div className="view-toolbar">
+              <select aria-label="Приоритет" value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)}>
+                <option value="">Все приоритеты</option>
+                {Object.entries(priorities).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+              </select>
+              <label className="favorite-check toolbar-check"><input type="checkbox" checked={favoritesOnly} onChange={event => setFavoritesOnly(event.target.checked)} /> Только избранные</label>
+              <a className="secondary export-link" href={api.exportUrl} download>Экспорт всех вакансий в CSV</a>
               <div className="view-switch" aria-label="Вид вакансий">
                 <button type="button" aria-pressed={view === "table"} className={view === "table" ? "selected" : ""} onClick={() => setView("table")}>Таблица</button>
                 <button type="button" aria-pressed={view === "board"} className={view === "board" ? "selected" : ""} onClick={() => { setView("board"); setFilter(""); }}>Kanban</button>
@@ -479,18 +550,19 @@ export default function App() {
             </div>
             {view === "board" ? (
               <KanbanBoard items={filtered} companyName={companyName} onStatus={changeStatus}
-                onEdit={editVacancy} onHistory={showHistory} busy={busy} now={now} />
+                onEdit={editVacancy} onHistory={showHistory} onFavorite={toggleFavorite} busy={busy} now={now} />
             ) : <div className="table-scroll">
               <table>
                 <thead><tr>
-                  <th>Должность</th><th>Компания</th><th>Зарплата</th><th>Дедлайн</th><th>Статус</th><th>Действия</th>
+                  <th>Должность</th><th>Компания</th><th>Зарплата</th><th>Приоритет</th><th>Дедлайн</th><th>Статус</th><th>Действия</th>
                 </tr></thead>
                 <tbody>
                   {filtered.map(item => (
                     <tr key={item.id}>
-                      <td><strong>{item.title}</strong></td>
+                      <td><div className="vacancy-title-row"><FavoriteButton item={item} onToggle={toggleFavorite} busy={busy} /><strong>{item.title}</strong></div></td>
                       <td>{companyName(item.company_id)}</td>
                       <td>{formatSalary(item)}</td>
+                      <td><PriorityBadge value={item.priority} /></td>
                       <td><div className="deadline-cell">
                         <span>{formatDate(item.deadline)}</span>
                         <DeadlineBadge info={deadlineInfo(item, now)} />
@@ -541,6 +613,8 @@ export default function App() {
           </>
         )}
 
+        {page === "Аналитика" && <AnalyticsPanel analytics={analytics} />}
+
         {page === "Компании" && (
           <section className="panel">
             <div className="section-header">
@@ -555,6 +629,14 @@ export default function App() {
                   <p>{company.industry || "Отрасль не указана"}</p>
                   <small>{company.website}</small>
                   <p>{company.description}</p>
+                  <small>Вакансий: {applications.filter(item => item.company_id === company.id).length}</small>
+                  <div className="actions company-actions">
+                    <button className="secondary" disabled={busy} onClick={() => openEditor({ kind: "company", item: company })}>Изменить</button>
+                    <button className="danger" disabled={busy || applications.some(item => item.company_id === company.id)}
+                      title={applications.some(item => item.company_id === company.id) ? "Сначала перенесите или удалите вакансии" : "Удалить компанию"}
+                      onClick={() => { if (window.confirm("Удалить компанию?")) run(() => api.deleteCompany(company.id)); }}>Удалить</button>
+                  </div>
+                  {applications.some(item => item.company_id === company.id) && <small className="company-note">Удаление доступно после переноса или удаления вакансий.</small>}
                 </div>
               ))}
             </div>

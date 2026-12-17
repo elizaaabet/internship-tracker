@@ -6,7 +6,7 @@ from app.models.application import Application
 from app.models.company import Company
 from app.models.enums import ApplicationStatus
 from app.models.status_history import StatusHistory
-from app.schemas.application import ApplicationCreate, ApplicationUpdate
+from app.schemas.application import ApplicationCreate, ApplicationUpdate, ApplicationPreferencesUpdate
 
 
 class ApplicationService:
@@ -57,12 +57,24 @@ class ApplicationService:
         if company is None:
             raise ValueError("Компания не найдена")
 
-        for key, value in data.model_dump().items():
+        # Старые клиенты могут не передавать новые поля при обычном редактировании.
+        omitted = {"priority", "is_favorite"} - data.model_fields_set
+        for key, value in data.model_dump(exclude=omitted).items():
             setattr(application, key, value)
 
         self.db.commit()
         self.db.refresh(application)
 
+        return application
+
+    def update_preferences(self, application_id: int, data: ApplicationPreferencesUpdate):
+        application = self.db.get(Application, application_id)
+        if application is None:
+            return None
+        for key, value in data.model_dump(exclude_unset=True).items():
+            setattr(application, key, value)
+        self.db.commit()
+        self.db.refresh(application)
         return application
 
     def delete_application(self, application_id: int):

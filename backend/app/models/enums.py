@@ -24,3 +24,9 @@ class InterviewOutcome(str, Enum):
     PASSED = "passed"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class ApplicationPriority(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"

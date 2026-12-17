@@ -1,6 +1,6 @@
 # Тестирование
 
-Автоматические интеграционные тесты находятся в `backend/tests/test_api.py`.
+Автоматические интеграционные тесты находятся в `backend/tests/test_api.py`, проверка миграций — в `backend/tests/test_migrations.py`.
 
 Из папки backend при активном виртуальном окружении:
 
@@ -19,11 +19,26 @@ python -m pytest -v
 | test_application_lifecycle | Создание, изменение статуса, история, изменение названия, сохранение статуса при PUT, удаление, 404 |
 | test_interviews_and_statistics | Создание интервью и корректные счётчики компаний, вакансий и интервью |
 
-## Результат последнего локального прогона
+| test_company_edit_and_safe_delete | Изменение имени и отрасли, конфликты, сохранение связанных вакансий |
+| test_preferences_defaults_persistence_validation | Избранное, приоритет, валидация, совместимость с прежними PUT |
+| test_analytics_empty / test_analytics_uses_history_and_unique_vacancies | Пустые данные, уникальные вакансии, сохранение истории, конверсии |
+| test_csv_export | UTF-8 BOM, CSV-разделители, кавычки, экранирование формул |
+| test_upgrade_existing_unversioned_database_preserves_records / test_upgrade_fresh_database | Миграция старой заполненной и новой базы |
 
-Все четыре автоматических теста прошли (4 passed, 1 warning). Предупреждение касается использования httpx с Starlette TestClient и не привело к падению тестов.
+## Результат проверки v1.2
 
-Production-сборка React также прошла успешно командой `npm run build`.
+На изолированном тестовом окружении прошли 11 backend-тестов (11 passed, 1 warning) и 4 теста frontend-планера. Предупреждение касается использования httpx с Starlette TestClient и не привело к падению тестов.
+
+Production-сборка React и ESLint прошли успешно. Дополнительно собранный UI проверен с реальным FastAPI и отдельной SQLite в имитации DOM. Полная визуальная проверка и запуск GitHub Actions выполняются после установки на рабочую машину.
+
+```bash
+cd frontend
+node --test tests/*.test.mjs
+npm run lint
+npm run build
+```
+
+Workflow `.github/workflows/ci.yml` запускает независимые проверки backend и frontend при push и pull request.
 
 ## Ручная проверка
 

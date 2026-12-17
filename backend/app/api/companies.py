@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -27,7 +27,7 @@ def create_company(
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="Company with this name already exists"
+            detail="Компания уже есть в списке"
         )
 
 
@@ -48,7 +48,31 @@ def get_company(
     if company is None:
         raise HTTPException(
             status_code=404,
-            detail="Company not found"
+            detail="Компания не найдена"
         )
 
     return company
+
+
+@router.put("/{company_id}", response_model=CompanyRead)
+def update_company(company_id: int, data: CompanyCreate, db: Session = Depends(get_db)):
+    try:
+        company = CompanyService(db).update_company(company_id, data)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Компания уже есть в списке")
+    if company is None:
+        raise HTTPException(status_code=404, detail="Компания не найдена")
+    return company
+
+
+@router.delete("/{company_id}", status_code=204)
+def delete_company(company_id: int, db: Session = Depends(get_db)):
+    try:
+        deleted = CompanyService(db).delete_company(company_id)
+    except (ValueError, IntegrityError):
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Сначала перенесите или удалите связанные вакансии")
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Компания не найдена")
+    return Response(status_code=204)

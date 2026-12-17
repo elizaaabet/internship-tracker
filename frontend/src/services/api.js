@@ -22,15 +22,20 @@ async function request(path, method = "GET", data = null) {
 export const api = {
   getCompanies: () => request("/companies/"),
   createCompany: data => request("/companies/", "POST", data),
+  updateCompany: (id, data) => request(`/companies/${id}`, "PUT", data),
+  deleteCompany: id => request(`/companies/${id}`, "DELETE"),
   getApplications: () => request("/applications/"),
   createApplication: data => request("/applications/", "POST", data),
   updateApplication: (id, data) => request(`/applications/${id}`, "PUT", data),
   deleteApplication: id => request(`/applications/${id}`, "DELETE"),
   updateStatus: (id, data) => request(`/applications/${id}/status`, "PATCH", data),
+  updatePreferences: (id, data) => request(`/applications/${id}/preferences`, "PATCH", data),
   getHistory: id => request(`/applications/${id}/history`),
   getInterviews: () => request("/interviews/"),
   createInterview: data => request("/interviews/", "POST", data),
   updateInterview: (id, data) => request(`/interviews/${id}`, "PUT", data),
   deleteInterview: id => request(`/interviews/${id}`, "DELETE"),
-  getStatistics: () => request("/statistics/")
+  getStatistics: () => request("/statistics/"),
+  getAnalytics: () => request("/analytics/"),
+  exportUrl: API_URL + "/exports/applications.csv"
 };
