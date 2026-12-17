@@ -236,38 +236,43 @@ function Editor({ editor, data, onSave, onClose, busy, error }) {
   function submit(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const str = name => String(form.get(name) ?? "").trim() || null;
-    const num = name => {
+    function readText(name) {
+      const value = String(form.get(name) ?? "").trim();
+      return value || null;
+    }
+
+    function readNumber(name) {
       const value = form.get(name);
-      return value === "" || value == null ? null : Number(value);
-    };
+      if (value === "" || value == null) return null;
+      return Number(value);
+    }
     let payload;
     if (kind === "company") {
       payload = {
-        name: str("name"), website: str("website"),
-        industry: str("industry"), description: str("description")
+        name: readText("name"), website: readText("website"),
+        industry: readText("industry"), description: readText("description")
       };
     }
     if (kind === "application") {
       payload = {
-        company_id: num("company_id"), title: str("title"),
-        description: str("description"), location: str("location"),
-        job_url: str("job_url"), employment_type: str("employment_type"),
-        salary_min: num("salary_min"), salary_max: num("salary_max"),
-        currency: str("currency") || "RUB",
-        priority: str("priority") || "medium",
+        company_id: readNumber("company_id"), title: readText("title"),
+        description: readText("description"), location: readText("location"),
+        job_url: readText("job_url"), employment_type: readText("employment_type"),
+        salary_min: readNumber("salary_min"), salary_max: readNumber("salary_max"),
+        currency: readText("currency") || "RUB",
+        priority: readText("priority") || "medium",
         is_favorite: form.get("is_favorite") === "on",
-        applied_at: str("applied_at"), deadline: str("deadline")
+        applied_at: readText("applied_at"), deadline: readText("deadline")
       };
-      if (!item.id) payload.status = str("status") || "saved";
+      if (!item.id) payload.status = readText("status") || "saved";
     }
     if (kind === "interview") {
       payload = {
-        scheduled_at: str("scheduled_at"), stage: str("stage"),
-        outcome: str("outcome"), meeting_link: str("meeting_link"),
-        notes: str("notes")
+        scheduled_at: readText("scheduled_at"), stage: readText("stage"),
+        outcome: readText("outcome"), meeting_link: readText("meeting_link"),
+        notes: readText("notes")
       };
-      if (!item.id) payload.application_id = num("application_id");
+      if (!item.id) payload.application_id = readNumber("application_id");
     }
     onSave(payload);
   }
@@ -362,7 +367,7 @@ export default function App() {
     setEditor(value);
   }
 
-  async function run(action) {
+  async function saveChanges(action) {
     setError("");
     setBusy(true);
     try {
@@ -378,7 +383,7 @@ export default function App() {
 
   async function save(payload) {
     const { kind, item } = editor;
-    await run(async () => {
+    await saveChanges(async () => {
       if (kind === "company") {
         if (item?.id) await api.updateCompany(item.id, payload);
         else await api.createCompany(payload);
@@ -396,14 +401,14 @@ export default function App() {
   }
 
   function toggleFavorite(item) {
-    if (!busy) run(() => api.updatePreferences(item.id, { is_favorite: !item.is_favorite }));
+    if (!busy) saveChanges(() => api.updatePreferences(item.id, { is_favorite: !item.is_favorite }));
   }
 
   function changeStatus(id, status) {
     if (busy || applications.find(a => a.id === id)?.status === status) return;
     const comment = window.prompt("Комментарий к изменению статуса:", "");
     if (comment === null) return;
-    run(() => api.updateStatus(id, { status, comment: comment || null }));
+    saveChanges(() => api.updateStatus(id, { status, comment: comment || null }));
   }
 
   async function showHistory(id) {
@@ -420,8 +425,11 @@ export default function App() {
 
   const filtered = applications.filter(item => {
     const text = `${item.title} ${companyName(item.company_id)}`.toLowerCase();
-    return text.includes(search.toLowerCase()) && (!filter || item.status === filter)
-      && (!priorityFilter || item.priority === priorityFilter) && (!favoritesOnly || item.is_favorite);
+    if (!text.includes(search.toLowerCase())) return false;
+    if (filter && item.status !== filter) return false;
+    if (priorityFilter && item.priority !== priorityFilter) return false;
+    if (favoritesOnly && !item.is_favorite) return false;
+    return true;
   });
 
   const deadlines = getDeadlines(applications, now);
@@ -579,7 +587,7 @@ export default function App() {
                         <button className="secondary" onClick={() => openEditor({ kind: "application", item })}>Изменить</button>
                         <button className="secondary" onClick={() => showHistory(item.id)}>История</button>
                         <button className="danger" disabled={busy} onClick={() => {
-                          if (window.confirm("Удалить вакансию и связанные данные?")) run(() => api.deleteApplication(item.id));
+                          if (window.confirm("Удалить вакансию и связанные данные?")) saveChanges(() => api.deleteApplication(item.id));
                         }}>Удалить</button>
                       </div></td>
                     </tr>
@@ -634,7 +642,7 @@ export default function App() {
                     <button className="secondary" disabled={busy} onClick={() => openEditor({ kind: "company", item: company })}>Изменить</button>
                     <button className="danger" disabled={busy || applications.some(item => item.company_id === company.id)}
                       title={applications.some(item => item.company_id === company.id) ? "Сначала перенесите или удалите вакансии" : "Удалить компанию"}
-                      onClick={() => { if (window.confirm("Удалить компанию?")) run(() => api.deleteCompany(company.id)); }}>Удалить</button>
+                      onClick={() => { if (window.confirm("Удалить компанию?")) saveChanges(() => api.deleteCompany(company.id)); }}>Удалить</button>
                   </div>
                   {applications.some(item => item.company_id === company.id) && <small className="company-note">Удаление доступно после переноса или удаления вакансий.</small>}
                 </div>
@@ -666,7 +674,7 @@ export default function App() {
                       <td><div className="actions">
                         <button className="secondary" onClick={() => openEditor({ kind: "interview", item })}>Изменить</button>
                         <button className="danger" disabled={busy} onClick={() => {
-                          if (window.confirm("Удалить собеседование?")) run(() => api.deleteInterview(item.id));
+                          if (window.confirm("Удалить собеседование?")) saveChanges(() => api.deleteInterview(item.id));
                         }}>Удалить</button>
                       </div></td>
                     </tr>

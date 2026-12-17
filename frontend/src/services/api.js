@@ -9,11 +9,15 @@ async function request(path, method = "GET", data = null) {
   const response = await fetch(API_URL + path, options);
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(
-      typeof error.detail === "string" ? error.detail :
-        Array.isArray(error.detail) ? error.detail.map(item => item.msg).join("; ") :
-        "Ошибка запроса: " + response.status
-    );
+    let message = "Ошибка запроса: " + response.status;
+
+    if (typeof error.detail === "string") {
+      message = error.detail;
+    } else if (Array.isArray(error.detail)) {
+      message = error.detail.map(item => item.msg).join("; ");
+    }
+
+    throw new Error(message);
   }
   if (response.status === 204) return null;
   return response.json();
