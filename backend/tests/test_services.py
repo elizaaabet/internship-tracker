@@ -57,7 +57,6 @@ def test_status_change_rolls_back_if_commit_fails(test_engine):
         db.commit()
         application_id = application.id
 
-        # Имитируем ошибку записи, не повреждая настоящую базу.
         with patch.object(db, "commit", side_effect=RuntimeError("Commit failed")), \
                 patch.object(db, "rollback", wraps=db.rollback) as rollback:
             with pytest.raises(RuntimeError, match="Commit failed"):

@@ -20,7 +20,6 @@ def test_engine():
 
     @event.listens_for(engine, "connect")
     def enable_foreign_keys(connection, _):
-        # Так же, как при обычном запуске приложения.
         connection.execute("PRAGMA foreign_keys=ON")
 
     try:
