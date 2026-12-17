@@ -8,8 +8,6 @@ from app.schemas.interview import InterviewCreate, InterviewUpdate
 
 
 class InterviewService:
-    """Управляет расписанием собеседований и их результатами."""
-
     def __init__(self, db: Session) -> None:
         self.db = db
 

@@ -1,4 +1,3 @@
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -6,17 +5,18 @@ from app.models.application import Application
 from app.models.company import Company
 from app.models.enums import ApplicationStatus
 from app.models.status_history import StatusHistory
-from app.schemas.application import ApplicationCreate, ApplicationUpdate, ApplicationPreferencesUpdate
+from app.schemas.application import (
+    ApplicationCreate,
+    ApplicationPreferencesUpdate,
+    ApplicationUpdate,
+)
 
 
 class ApplicationService:
-    """Управляет вакансиями и историей изменения их статусов."""
-
     def __init__(self, db: Session) -> None:
         self.db = db
 
     def create_application(self, data: ApplicationCreate) -> Application | None:
-
         company = self.db.get(Company, data.company_id)
 
         if company is None:
@@ -31,15 +31,11 @@ class ApplicationService:
         return application
 
     def get_applications(self) -> list[Application]:
-
-        query = select(Application).order_by(
-            Application.created_at.desc()
-        )
+        query = select(Application).order_by(Application.created_at.desc())
 
         return list(self.db.scalars(query).all())
 
     def get_application(self, application_id: int) -> Application | None:
-
         return self.db.get(Application, application_id)
 
     def update_application(
@@ -47,8 +43,7 @@ class ApplicationService:
         application_id: int,
         data: ApplicationUpdate
     ) -> Application | None:
-
-        application = self.db.get(Application, application_id)
+        application = self.get_application(application_id)
 
         if application is None:
             return None
@@ -58,9 +53,10 @@ class ApplicationService:
         if company is None:
             raise ValueError("Компания не найдена")
 
-        # Старые клиенты могут не передавать новые поля при обычном редактировании.
-        omitted = {"priority", "is_favorite"} - data.model_fields_set
-        for key, value in data.model_dump(exclude=omitted).items():
+        # При обычном редактировании не сбрасываем избранное и приоритет.
+        fields_to_keep = {"priority", "is_favorite"} - data.model_fields_set
+        changes = data.model_dump(exclude=fields_to_keep)
+        for key, value in changes.items():
             setattr(application, key, value)
 
         self.db.commit()
@@ -68,8 +64,10 @@ class ApplicationService:
 
         return application
 
-    def update_preferences(self, application_id: int, data: ApplicationPreferencesUpdate) -> Application | None:
-        application = self.db.get(Application, application_id)
+    def update_preferences(
+        self, application_id: int, data: ApplicationPreferencesUpdate
+    ) -> Application | None:
+        application = self.get_application(application_id)
         if application is None:
             return None
         for key, value in data.model_dump(exclude_unset=True).items():
@@ -79,8 +77,7 @@ class ApplicationService:
         return application
 
     def delete_application(self, application_id: int) -> bool:
-
-        application = self.db.get(Application, application_id)
+        application = self.get_application(application_id)
 
         if application is None:
             return False
@@ -96,9 +93,7 @@ class ApplicationService:
         new_status: ApplicationStatus,
         comment: str | None = None
     ) -> Application | None:
-        """Атомарно меняет статус и сохраняет запись истории."""
-
-        application = self.db.get(Application, application_id)
+        application = self.get_application(application_id)
 
         if application is None:
             return None
@@ -119,6 +114,7 @@ class ApplicationService:
 
         self.db.add(history)
 
+        # Статус и история должны сохраниться вместе.
         try:
             self.db.commit()
         except Exception:
@@ -130,8 +126,7 @@ class ApplicationService:
         return application
 
     def get_status_history(self, application_id: int) -> list[StatusHistory] | None:
-
-        application = self.db.get(Application, application_id)
+        application = self.get_application(application_id)
 
         if application is None:
             return None

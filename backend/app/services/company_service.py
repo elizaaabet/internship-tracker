@@ -1,5 +1,4 @@
-
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.company import Company
@@ -8,8 +7,6 @@ from app.schemas.company import CompanyCreate
 
 
 class CompanyService:
-    """Работает со справочником компаний и защищает связанные вакансии."""
-
     def __init__(self, db: Session) -> None:
         self.db = db
 
@@ -30,9 +27,8 @@ class CompanyService:
     def get_company(self, company_id: int) -> Company | None:
         return self.db.get(Company, company_id)
 
-
     def update_company(self, company_id: int, data: CompanyCreate) -> Company | None:
-        company = self.db.get(Company, company_id)
+        company = self.get_company(company_id)
         if company is None:
             return None
         for key, value in data.model_dump().items():
@@ -42,12 +38,16 @@ class CompanyService:
         return company
 
     def delete_company(self, company_id: int) -> bool:
-        company = self.db.get(Company, company_id)
+        company = self.get_company(company_id)
         if company is None:
             return False
-        linked = self.db.scalar(select(func.count()).select_from(Application)
-                                .where(Application.company_id == company_id))
-        if linked:
+        query = (
+            select(func.count())
+            .select_from(Application)
+            .where(Application.company_id == company_id)
+        )
+        application_count = self.db.scalar(query)
+        if application_count:
             raise ValueError("Сначала перенесите или удалите связанные вакансии")
         self.db.delete(company)
         self.db.commit()

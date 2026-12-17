@@ -1,5 +1,3 @@
-"""Журналирование HTTP-запросов через уже настроенный логгер Uvicorn."""
-
 import logging
 from time import perf_counter
 

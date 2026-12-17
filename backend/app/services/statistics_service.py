@@ -9,8 +9,6 @@ from app.models.enums import ApplicationStatus
 
 
 class StatisticsService:
-    """Считает агрегированные показатели по текущим статусам."""
-
     def __init__(self, db: Session) -> None:
         self.db = db
 
