@@ -462,6 +462,9 @@ export default function App() {
         <header className="header">
           <h1>{page}</h1>
           <span className="subtitle">Управление карьерными возможностями</span>
+          {import.meta.env.VITE_PUBLIC_DEMO === "true" && (
+            <p className="demo-notice">Демонстрационная версия. Данные общие для всех посетителей. Не добавляйте личную информацию.</p>
+          )}
         </header>
         {error && !editor && <div className="error">{error}</div>}
 

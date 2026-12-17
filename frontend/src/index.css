@@ -34,6 +34,7 @@ p, small { color: #738096; }
 .main { flex: 1; min-width: 0; padding: 35px; max-width: 1600px; }
 .header { margin-bottom: 32px; }
 .subtitle { display: block; color: #738096; margin-top: 8px; }
+.demo-notice { color: #75571e; background: #fff7e8; border: 1px solid #f2e3bf; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin: 14px 0 0; }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-bottom: 24px; }
 .stat-card, .panel, .company-card { background: white; border: 1px solid #e7ebf1; border-radius: 14px; }
 .stat-card { padding: 22px; }
