@@ -38,6 +38,7 @@ internship-tracker/
 ├── backend/
 │   ├── app/
 │   │   ├── api/          # HTTP-маршруты
+│   │   ├── core/         # Настройки и логирование
 │   │   ├── database/     # SQLAlchemy, сессии, подключение
 │   │   ├── models/       # ORM-модели
 │   │   ├── schemas/      # Pydantic-схемы
@@ -45,6 +46,7 @@ internship-tracker/
 │   │   └── main.py      # FastAPI и создание таблиц
 │   ├── tests/
 │   ├── migrations/      # Alembic
+│   ├── .env.example     # Пример необязательной конфигурации
 │   ├── alembic.ini
 │   ├── requirements-dev.txt
 │   └── requirements.txt
@@ -79,7 +81,7 @@ python -m uvicorn app.main:app --reload
 
 Сервер доступен на http://127.0.0.1:8000, Swagger — на http://127.0.0.1:8000/docs.
 
-Миграции создают или обновляют схему SQLite. Перед обновлением имеющейся базы сделайте резервную копию (см. [развёртывание](docs/deployment.md#8-обновление-с-v11-на-v12)). База хранится в `backend/internship_tracker.db` при запуске из папки backend.
+Миграции создают или обновляют схему SQLite. Перед обновлением имеющейся базы сделайте резервную копию (см. [развёртывание](docs/deployment.md#8-обновление-с-v11-на-v12)). По умолчанию база хранится в `backend/internship_tracker.db`, независимо от рабочего каталога. Настройки читаются через Pydantic Settings (см. [конфигурацию](docs/architecture.md#конфигурация-и-логирование)).
 
 ### Frontend
 

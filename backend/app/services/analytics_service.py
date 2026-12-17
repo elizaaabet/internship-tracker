@@ -18,7 +18,7 @@ class AnalyticsService:
         ApplicationStatus.OFFER: 4,
     }
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session) -> None:
         self.db = db
 
     @staticmethod

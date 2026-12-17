@@ -10,11 +10,12 @@ from app.schemas.application import ApplicationCreate, ApplicationUpdate, Applic
 
 
 class ApplicationService:
+    """Управляет вакансиями и историей изменения их статусов."""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session) -> None:
         self.db = db
 
-    def create_application(self, data: ApplicationCreate):
+    def create_application(self, data: ApplicationCreate) -> Application | None:
 
         company = self.db.get(Company, data.company_id)
 
@@ -29,7 +30,7 @@ class ApplicationService:
 
         return application
 
-    def get_applications(self):
+    def get_applications(self) -> list[Application]:
 
         query = select(Application).order_by(
             Application.created_at.desc()
@@ -37,7 +38,7 @@ class ApplicationService:
 
         return list(self.db.scalars(query).all())
 
-    def get_application(self, application_id: int):
+    def get_application(self, application_id: int) -> Application | None:
 
         return self.db.get(Application, application_id)
 
@@ -45,7 +46,7 @@ class ApplicationService:
         self,
         application_id: int,
         data: ApplicationUpdate
-    ):
+    ) -> Application | None:
 
         application = self.db.get(Application, application_id)
 
@@ -67,7 +68,7 @@ class ApplicationService:
 
         return application
 
-    def update_preferences(self, application_id: int, data: ApplicationPreferencesUpdate):
+    def update_preferences(self, application_id: int, data: ApplicationPreferencesUpdate) -> Application | None:
         application = self.db.get(Application, application_id)
         if application is None:
             return None
@@ -77,7 +78,7 @@ class ApplicationService:
         self.db.refresh(application)
         return application
 
-    def delete_application(self, application_id: int):
+    def delete_application(self, application_id: int) -> bool:
 
         application = self.db.get(Application, application_id)
 
@@ -94,7 +95,8 @@ class ApplicationService:
         application_id: int,
         new_status: ApplicationStatus,
         comment: str | None = None
-    ):
+    ) -> Application | None:
+        """Атомарно меняет статус и сохраняет запись истории."""
 
         application = self.db.get(Application, application_id)
 
@@ -127,7 +129,7 @@ class ApplicationService:
 
         return application
 
-    def get_status_history(self, application_id: int):
+    def get_status_history(self, application_id: int) -> list[StatusHistory] | None:
 
         application = self.db.get(Application, application_id)
 

@@ -138,3 +138,19 @@ curl http://127.0.0.1:8000/analytics/
 ```
 
 Перенесите новую сборку `frontend/dist` и проверьте интерфейс. Не открывайте порт для доступа из Интернета: версия 1.2 ещё однопользовательская, без авторизации. Если миграция завершилась ошибкой, сохраните резервную копию, не удаляйте данные и разберите сообщение об ошибке перед повторным запуском.
+
+
+## 9. Обновление структуры и логирования
+
+После установки изменений из GitHub достаточно перезапустить backend:
+
+```bash
+cd /opt/internship-tracker
+sudo -u tracker -H git pull --ff-only
+sudo systemctl restart internship-tracker
+sudo systemctl is-active internship-tracker
+curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/api/health
+sudo journalctl -u internship-tracker -n 30 --no-pager
+```
+
+Схема базы не менялась, повторная миграция и сборка frontend не нужны. По умолчанию используется прежний файл базы в backend. Создавать .env необязательно; если нужен другой путь, задайте `TRACKER_DATABASE_URL` в backend/.env (одинаковый для приложения и Alembic). Все библиотеки, необходимые для новых настроек, уже входят в requirements.txt. Не размещайте приложение публично без дополнительных мер защиты.

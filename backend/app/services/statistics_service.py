@@ -9,11 +9,12 @@ from app.models.enums import ApplicationStatus
 
 
 class StatisticsService:
+    """Считает агрегированные показатели по текущим статусам."""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session) -> None:
         self.db = db
 
-    def get_statistics(self):
+    def get_statistics(self) -> dict[str, int | dict[str, int]]:
 
         total_applications = self.db.scalar(
             select(func.count()).select_from(Application)

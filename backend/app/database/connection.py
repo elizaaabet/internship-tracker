@@ -4,10 +4,10 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 
-DATABASE_URL = "sqlite:///./internship_tracker.db"
+from app.core.config import settings
 
 engine = create_engine(
-    DATABASE_URL,
+    settings.database_url,
     connect_args={"check_same_thread": False}
 )
 

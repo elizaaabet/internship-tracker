@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import inspect
 
+from app.core.config import settings
+from app.core.logging import log_requests
 from app.database.base import Base
 from app.database.connection import engine
 from app import models
@@ -26,11 +28,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Internship Tracker API",
+    title=settings.project_name,
     description="API for tracking job applications and interviews",
-    version="1.2.0",
+    version=settings.version,
     lifespan=lifespan
 )
+
+app.middleware("http")(log_requests)
 
 app.include_router(companies_router)
 app.include_router(applications_router)
@@ -41,7 +45,8 @@ app.include_router(exports_router)
 
 
 @app.get("/")
-def home():
+def home() -> dict[str, str]:
+    """Общая информация о работающем API."""
     return {
         "message": "Welcome to Internship Tracker!",
         "status": "Application is running"
@@ -49,5 +54,6 @@ def home():
 
 
 @app.get("/health")
-def health_check():
+def health_check() -> dict[str, str]:
+    """Проверка доступности backend для systemd и Nginx."""
     return {"status": "ok"}

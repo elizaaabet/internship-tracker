@@ -8,8 +8,9 @@ from app.schemas.company import CompanyCreate
 
 
 class CompanyService:
+    """Работает со справочником компаний и защищает связанные вакансии."""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session) -> None:
         self.db = db
 
     def create_company(self, data: CompanyCreate) -> Company:

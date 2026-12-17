@@ -8,11 +8,12 @@ from app.schemas.interview import InterviewCreate, InterviewUpdate
 
 
 class InterviewService:
+    """Управляет расписанием собеседований и их результатами."""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session) -> None:
         self.db = db
 
-    def create_interview(self, data: InterviewCreate):
+    def create_interview(self, data: InterviewCreate) -> Interview | None:
 
         application = self.db.get(
             Application, data.application_id
@@ -29,7 +30,7 @@ class InterviewService:
 
         return interview
 
-    def get_interviews(self, application_id: int | None = None):
+    def get_interviews(self, application_id: int | None = None) -> list[Interview]:
 
         query = select(Interview)
 
@@ -42,7 +43,7 @@ class InterviewService:
 
         return list(self.db.scalars(query).all())
 
-    def update_interview(self, interview_id: int, data: InterviewUpdate):
+    def update_interview(self, interview_id: int, data: InterviewUpdate) -> Interview | None:
 
         interview = self.db.get(Interview, interview_id)
 
@@ -57,7 +58,7 @@ class InterviewService:
 
         return interview
 
-    def delete_interview(self, interview_id: int):
+    def delete_interview(self, interview_id: int) -> bool:
 
         interview = self.db.get(Interview, interview_id)
 

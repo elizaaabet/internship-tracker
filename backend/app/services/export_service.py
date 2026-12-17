@@ -10,11 +10,11 @@ from app.models.application import Application
 class ExportService:
     """CSV for spreadsheet use; values are escaped rather than emitted as formulas."""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session) -> None:
         self.db = db
 
     @staticmethod
-    def _cell(value):
+    def _cell(value: str | int | None) -> str | int:
         if value is None:
             return ""
         if isinstance(value, str):
