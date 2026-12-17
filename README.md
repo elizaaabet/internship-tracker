@@ -28,7 +28,7 @@
 | Backend | Python, FastAPI, SQLAlchemy, Pydantic |
 | База данных | SQLite, Alembic |
 | Frontend | React, JavaScript, Vite, CSS |
-| Тестирование | pytest, FastAPI TestClient, node:test, GitHub Actions |
+| Тестирование | pytest, FastAPI TestClient, pytest-cov, node:test, GitHub Actions |
 | Развёртывание | Linux, systemd, Nginx |
 
 ## Структура проекта
@@ -46,6 +46,7 @@ internship-tracker/
 │   ├── tests/
 │   ├── migrations/      # Alembic
 │   ├── alembic.ini
+│   ├── requirements-dev.txt
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -97,8 +98,11 @@ npm run dev
 В папке backend с активным виртуальным окружением:
 
 ```bash
-python -m pytest -v
+python -m pip install -r requirements-dev.txt
+python -m pytest -v --cov=app --cov-report=term-missing --cov-report=html
 ```
+
+HTML-отчёт покрытия: `backend/htmlcov/index.html`. Тесты не используют рабочую SQLite-базу.
 
 В папке frontend:
 
